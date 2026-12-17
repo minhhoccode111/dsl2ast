@@ -152,13 +152,13 @@ BinaryExpr (||)
 ## Evaluation Rules
 
 | Scenario                | Behaviour                                                                            |
-| ----------------------- | ------------------------------------------------------------------------------------ | --------------- | --------------------------------------------- |
+| ----------------------- | ------------------------------------------------------------------------------------ |
 | Missing field           | resolves to `nil`; `== nil` → `false`, `!= nil` → `true`                             |
 | Numeric string coercion | `"75"` is coerced to `float64(75)` for comparison                                    |
 | Boolean comparisons     | `==` and `!=` work; relational ops (`> < >= <=`) return an error                     |
 | String fallback         | When numeric coercion fails, values fall back to `fmt.Sprintf("%v")` for `==` / `!=` |
 | `&&` short-circuit      | If left is `false`, right is **not** evaluated                                       |
-| `                       |                                                                                      | ` short-circuit | If left is `true`, right is **not** evaluated |
+| `\|\|` short-circuit    | If left is `true`, right is **not** evaluated                                        |
 
 ---
 
