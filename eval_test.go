@@ -316,3 +316,38 @@ func TestEval_UnknownOperatorError(t *testing.T) {
 	require.Error(t, err)
 	assert.False(t, errors.Is(err, ErrEvalType))
 }
+
+func TestEval_StringEqualityAndNegativeNumbers(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		dsl  string
+		data map[string]any
+		want bool
+	}{
+		{"leading zero string eq literal false", `[code] == "1"`, map[string]any{"code": "001"}, false},
+		{"decimal string eq int string false", `[code] == "1"`, map[string]any{"code": "1.0"}, false},
+		{"leading zero string neq literal true", `[code] != "1"`, map[string]any{"code": "001"}, true},
+		{"exact numeric string eq true", `[code] == "001"`, map[string]any{"code": "001"}, true},
+		{"mixed string field eq number literal", `[score] == 85`, map[string]any{"score": "85"}, true},
+		{"mixed decimal string eq number literal", `[score] == 85`, map[string]any{"score": "85.0"}, true},
+		{"numeric string ordering gte", `[score] >= "60"`, map[string]any{"score": "75"}, true},
+		{"numeric string ordering gt", `[score] > "2"`, map[string]any{"score": "10"}, true},
+		{"negative number comparison true", `[temp] < -5`, map[string]any{"temp": -10.0}, true},
+		{"negative number comparison false", `[temp] < -5`, map[string]any{"temp": -3.0}, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			expr, err := Parse(tt.dsl)
+			require.NoError(t, err)
+
+			got, err := Eval(expr, tt.data)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}

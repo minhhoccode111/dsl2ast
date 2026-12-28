@@ -257,3 +257,87 @@ func TestParse_IdentifierComparison(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, "field2", rightIdent.Name)
 }
+
+func TestParse_WhitespaceNegativeNumbersAndEscapes(t *testing.T) {
+	t.Parallel()
+
+	t.Run("skips tabs and newlines", func(t *testing.T) {
+		t.Parallel()
+
+		expr, err := Parse("[a] == 1\n\t&&\r\n[b] == 2")
+		require.NoError(t, err)
+
+		bin, ok := expr.(*BinaryExpr)
+		require.True(t, ok)
+		assert.Equal(t, AND, bin.Op)
+	})
+
+	t.Run("parses negative integer and float literals", func(t *testing.T) {
+		t.Parallel()
+
+		for _, tc := range []struct {
+			input string
+			want  float64
+		}{
+			{`[temp] < -5`, -5.0},
+			{`[x] == -3.14`, -3.14},
+		} {
+			expr, err := Parse(tc.input)
+			require.NoError(t, err)
+
+			bin, ok := expr.(*BinaryExpr)
+			require.True(t, ok)
+
+			lit, ok := bin.Right.(*Literal)
+			require.True(t, ok)
+			assert.Equal(t, tc.want, lit.Value)
+		}
+	})
+
+	t.Run("rejects bare minus not followed by digit", func(t *testing.T) {
+		t.Parallel()
+
+		for _, input := range []string{`[x] == - 5`, `[x] == -a`} {
+			expr, err := Parse(input)
+			require.ErrorIs(t, err, ErrUnknownToken)
+			assert.Nil(t, expr)
+		}
+	})
+
+	t.Run("decodes valid string escape sequences", func(t *testing.T) {
+		t.Parallel()
+
+		for _, tc := range []struct {
+			input string
+			want  string
+		}{
+			{`[s] == "say \"hi\""`, `say "hi"`},
+			{`[s] == "a\\b"`, `a\b`},
+			{`[s] == "line1\nline2\t!\r"`, "line1\nline2\t!\r"},
+		} {
+			expr, err := Parse(tc.input)
+			require.NoError(t, err)
+
+			bin, ok := expr.(*BinaryExpr)
+			require.True(t, ok)
+
+			lit, ok := bin.Right.(*Literal)
+			require.True(t, ok)
+			assert.Equal(t, tc.want, lit.Value)
+		}
+	})
+
+	t.Run("rejects invalid escape sequence", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := Parse(`[s] == "bad\q"`)
+		require.ErrorIs(t, err, ErrInvalidEscape)
+	})
+
+	t.Run("rejects unclosed trailing backslash", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := Parse(`[s] == "abc\`)
+		require.ErrorIs(t, err, ErrUnclosedString)
+	})
+}
